@@ -18,6 +18,11 @@ const SHOWING = {
   news_transit: "Breaking news + transit",
   news_sports: "Breaking news + sports",
 };
+// Alert colour names (NewsAlert.color) → CSS colours for the alert card.
+const ALERT_COLORS = {
+  red: "#ff5a52", green: "#2ecc71", yellow: "#ffd700", orange: "#ff7300",
+  teal: "#00d7e1", blue: "#4d8dff", purple: "#b45cff", white: "#eceff4",
+};
 const REASONS = { "transit-window": "transit window", night: "night", day: "day" };
 const DURATIONS = [[15, "15m"], [30, "30m"], [60, "1h"], [120, "2h"], [null, "Hold"]];
 
@@ -143,7 +148,12 @@ function render(s) {
     buildDurations();
   }
 
-  $("showing").textContent = SHOWING[s.showing] || s.showing || "…";
+  let showing = SHOWING[s.showing] || s.showing || "…";
+  if (s.news && s.news.source !== "news") {
+    // An external alert (/api/alert) uses the same panel kinds as breaking news.
+    showing = showing.replace("Breaking news", `${s.news.label[0]}${s.news.label.slice(1).toLowerCase()} alert`);
+  }
+  $("showing").textContent = showing;
   $("default").textContent = `${SCENES[s.default.scene]?.[0] ?? s.default.scene} (${
     REASONS[s.default.reason] ?? s.default.reason
   })`;
@@ -157,10 +167,13 @@ function render(s) {
   $("news").hidden = !s.news;
   if (s.news) {
     const at = new Date(s.news.qualified_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const color = ALERT_COLORS[s.news.color] || ALERT_COLORS.red;
+    $("news").style.borderColor = color;
+    $("news-label").style.color = color;
+    $("news-label").textContent = s.news.label;
     $("news-headline").textContent = s.news.headline;
-    $("news-meta").textContent = `${at} · ${s.news.outlets.length} outlets · ${fmtRemaining(
-      s.news.remaining_secs,
-    )}`;
+    const outlets = s.news.outlets.length ? `${s.news.outlets.length} outlets · ` : "";
+    $("news-meta").textContent = `${at} · ${outlets}${fmtRemaining(s.news.remaining_secs)}`;
   }
   for (const b of $("scenes").children) {
     b.classList.toggle("active", !!s.override && s.override.scene === b.dataset.scene);

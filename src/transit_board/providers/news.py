@@ -101,6 +101,11 @@ class NewsAlert:
     expires_at: Optional[datetime]  # UTC; None = held (--force-news)
     tokens: frozenset[str] = field(default_factory=frozenset)
     dismissed: bool = False
+    # The alert slot is shared with external alerts posted to /api/alert (e.g. a fare
+    # watcher); those set their own header label and colour name (see widgets/news.py).
+    label: str = "BREAKING"
+    color: str = "red"
+    source: str = "news"  # "news" (detected here) | "external" (/api/alert)
 
     @property
     def active(self) -> bool:

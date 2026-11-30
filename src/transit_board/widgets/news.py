@@ -1,5 +1,6 @@
 """
-Breaking-news widget: a red "BREAKING" header and the word-wrapped headline.
+Alert widget: a coloured header label (red "BREAKING" for news, or whatever an
+external /api/alert set) and the word-wrapped text.
 
 Draws into a caller-supplied box: the full right panel (over the sky scene) or
 one stop slot (next to departures or scores). When the headline needs more
@@ -21,6 +22,28 @@ if TYPE_CHECKING:
 
 _PAGE_FRAMES = 80  # ~4 s per page at 20 FPS
 _PAD = 2
+
+# Colour names an alert may use (NewsAlert.color; validated by /api/alert).
+COLORS = {
+    "red": layout.RED,
+    "green": layout.GREEN,
+    "yellow": layout.YELLOW,
+    "orange": layout.ORANGE,
+    "teal": layout.TEAL,
+    "blue": layout.BLUE,
+    "purple": layout.PURPLE,
+    "white": layout.WHITE,
+}
+
+
+def label_fits(label: str) -> bool:
+    """True if *label* is no wider than "BREAKING", the widest header the layout allows for.
+
+    The header row also holds the time stamp and, when the text pages, the page dots just
+    left of it, so a wider label would collide with them.
+    """
+    font = get_font(None, size=8)
+    return text_pixel_width(font, label) <= text_pixel_width(font, "BREAKING")
 
 
 def _wrap(text: str, font: object, max_w: int) -> list[str]:
@@ -60,9 +83,11 @@ def draw_news(
     font = get_font(font_path, size=8)
     draw = get_draw(image)
 
-    # Header: accent bar + "BREAKING" (same idiom as a stop header), time on the right.
-    draw.rectangle([x0, y0, x0 + 2, y0 + layout.HEADER_H - 1], fill=layout.RED)
-    draw.text((x0 + 5, y0), "BREAKING", font=font, fill=layout.RED)
+    # Header: accent bar + label, e.g. "BREAKING" (same idiom as a stop header), time on the
+    # right.
+    accent = COLORS.get(alert.color, layout.RED)
+    draw.rectangle([x0, y0, x0 + 2, y0 + layout.HEADER_H - 1], fill=accent)
+    draw.text((x0 + 5, y0), alert.label, font=font, fill=accent)
     stamp = alert.qualified_at.astimezone().strftime("%H:%M")
     draw.text(
         (x0 + w - _PAD - text_pixel_width(font, stamp), y0), stamp, font=font, fill=layout.WHITE
@@ -85,4 +110,4 @@ def draw_news(
     if pages > 1:  # page indicator: one pixel per page in the header gap, current one red
         for p in range(pages):
             px = x0 + w - _PAD - text_pixel_width(font, stamp) - 4 - 2 * (pages - 1 - p)
-            draw.point((px, y0 + 3), fill=layout.RED if p == page else layout.WHITE)
+            draw.point((px, y0 + 3), fill=accent if p == page else layout.WHITE)
